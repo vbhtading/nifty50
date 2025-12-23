@@ -3,13 +3,16 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import yahooFinance from 'yahoo-finance2';
-import { RSI, Supertrend, EMA, BollingerBands } from 'technicalindicators';
+import { RSI, EMA, BollingerBands } from 'technicalindicators';
+// @ts-ignore
+import Supertrend from 'technicalindicators/dist/trend/Supertrend';
+
 
 const nifty50Symbols = [
   'ADANIENT.NS', 'ADANIPORTS.NS', 'APOLLOHOSP.NS', 'ASIANPAINT.NS', 'AXISBANK.NS', 
   'BAJAJ-AUTO.NS', 'BAJFINANCE.NS', 'BAJAJFINSV.NS', 'BPCL.NS', 'BHARTIARTL.NS', 
   'BRITANNIA.NS', 'CIPLA.NS', 'COALINDIA.NS', 'DIVISLAB.NS', 'DRREDDY.NS', 'EICHERMOT.NS', 
-  'GRASIM.NS', 'HCLTECH.NS', 'HDFCBA.NS', 'HDFCLIFE.NS', 'HEROMOTOCO.NS', 'HINDALCO.NS', 
+  'GRASIM.NS', 'HCLTECH.NS', 'HDFCBANK.NS', 'HDFCLIFE.NS', 'HEROMOTOCO.NS', 'HINDALCO.NS', 
   'HINDUNILVR.NS', 'ICICIBANK.NS', 'ITC.NS', 'INDUSINDBK.NS', 'INFY.NS', 'JSWSTEEL.NS', 
   'KOTAKBANK.NS', 'LTIM.NS', 'LT.NS', 'M&M.NS', 'MARUTI.NS', 'NTPC.NS', 'NESTLEIND.NS', 'ONGC.NS', 
   'POWERGRID.NS', 'RELIANCE.NS', 'SBILIFE.NS', 'SBIN.NS', 'SHRIRAMFIN.NS', 'SUNPHARMA.NS', 
@@ -116,7 +119,7 @@ async function calculateIndicators(symbol: string, price: number) {
             multiplier: 3
         };
         const weeklySupertrendResult = Supertrend.calculate(weeklySupertrendInput);
-        const weeklySupertrend = weeklySupertrendResult.length > 0 ? weeklySupertrendResult[weeklySupertrendResult.length - 1] < price : false;
+        const weeklySupertrend = weeklySupertrendResult.length > 0 ? weeklySupertrendResult[weeklySupertrendResult.length - 1].value < price : false;
 
         const monthlySupertrendInput = {
             high: monthlyData.map(d => d.high),
@@ -126,7 +129,7 @@ async function calculateIndicators(symbol: string, price: number) {
             multiplier: 3
         };
         const monthlySupertrendResult = Supertrend.calculate(monthlySupertrendInput);
-        const monthlySupertrend = monthlySupertrendResult.length > 0 ? monthlySupertrendResult[monthlySupertrendResult.length - 1] < price : false;
+        const monthlySupertrend = monthlySupertrendResult.length > 0 ? monthlySupertrendResult[monthlySupertrendResult.length - 1].value < price : false;
 
         const weeklyBBResult = BollingerBands.calculate({ period: 20, values: weeklyCloses, stdDev: 2 });
         const weeklyBollinger = weeklyBBResult.length > 0 ? weeklyBBResult[weeklyBBResult.length - 1].upper < price : false;
