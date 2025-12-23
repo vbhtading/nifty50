@@ -2,17 +2,18 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
+import yahooFinance from 'yahoo-finance2';
 
 const nifty50Symbols = [
-  'ADANIENT', 'ADANIPORTS', 'APOLLOHOSP', 'ASIANPAINT', 'AXISBANK', 
-  'BAJAJ-AUTO', 'BAJFINANCE', 'BAJAJFINSV', 'BPCL', 'BHARTIARTL', 
-  'BRITANNIA', 'CIPLA', 'COALINDIA', 'DIVISLAB', 'DRREDDY', 'EICHERMOT', 
-  'GRASIM', 'HCLTECH', 'HDFCBANK', 'HDFCLIFE', 'HEROMOTOCO', 'HINDALCO', 
-  'HINDUNILVR', 'ICICIBANK', 'ITC', 'INDUSINDBK', 'INFY', 'JSWSTEEL', 
-  'KOTAKBANK', 'LTIM', 'LT', 'M&M', 'MARUTI', 'NTPC', 'NESTLEIND', 'ONGC', 
-  'POWERGRID', 'RELIANCE', 'SBILIFE', 'SBIN', 'SHRIRAMFIN', 'SUNPHARMA', 
-  'TCS', 'TATACONSUM', 'TATAMOTORS', 'TATASTEEL', 'TECHM', 'TITAN', 
-  'ULTRACEMCO', 'WIPRO'
+  'ADANIENT.NS', 'ADANIPORTS.NS', 'APOLLOHOSP.NS', 'ASIANPAINT.NS', 'AXISBANK.NS', 
+  'BAJAJ-AUTO.NS', 'BAJFINANCE.NS', 'BAJAJFINSV.NS', 'BPCL.NS', 'BHARTIARTL.NS', 
+  'BRITANNIA.NS', 'CIPLA.NS', 'COALINDIA.NS', 'DIVISLAB.NS', 'DRREDDY.NS', 'EICHERMOT.NS', 
+  'GRASIM.NS', 'HCLTECH.NS', 'HDFCBA.NS', 'HDFCLIFE.NS', 'HEROMOTOCO.NS', 'HINDALCO.NS', 
+  'HINDUNILVR.NS', 'ICICIBANK.NS', 'ITC.NS', 'INDUSINDBK.NS', 'INFY.NS', 'JSWSTEEL.NS', 
+  'KOTAKBANK.NS', 'LTIM.NS', 'LT.NS', 'M&M.NS', 'MARUTI.NS', 'NTPC.NS', 'NESTLEIND.NS', 'ONGC.NS', 
+  'POWERGRID.NS', 'RELIANCE.NS', 'SBILIFE.NS', 'SBIN.NS', 'SHRIRAMFIN.NS', 'SUNPHARMA.NS', 
+  'TCS.NS', 'TATACONSUM.NS', 'TATAMOTORS.NS', 'TATASTEEL.NS', 'TECHM.NS', 'TITAN.NS', 
+  'ULTRACEMCO.NS', 'WIPRO.NS'
 ];
 
 const StockDataSchema = z.object({
@@ -43,31 +44,29 @@ const stockDataFlow = ai.defineFlow(
     outputSchema: StockDataResponseSchema,
   },
   async () => {
-    const generate = await ai.generate({
-      prompt: `Generate mock stock data for the following Nifty 50 symbols: ${nifty50Symbols.join(', ')}.
-      For each stock, provide the following information:
-      - symbol: The stock symbol.
-      - name: The full company name.
-      - price: A realistic current price in INR.
-      - change: A realistic price change for the day.
-      - changePercentage: A realistic percentage change for the day.
-      - indicators: A set of boolean values for the following technical indicators: weeklyRsi, monthlyRsi, weeklySupertrend, monthlySupertrend, ema50, weeklyBollinger, monthlyBollinger. The values should be varied to create a realistic-looking dashboard.
-
-      Ensure the output is a valid JSON array of objects, where each object conforms to the provided schema.
-      Do not include any other text or explanations in the output.
-      `,
-      output: {
-        format: 'json',
-        schema: StockDataResponseSchema,
-      },
-      model: 'googleai/gemini-2.5-flash',
+    const quotes = await yahooFinance.quote(nifty50Symbols);
+    
+    const stockData = quotes.map((quote) => {
+      return {
+        symbol: quote.symbol.replace('.NS', ''),
+        name: quote.longName || quote.shortName || quote.symbol,
+        price: quote.regularMarketPrice ?? 0,
+        change: quote.regularMarketChange ?? 0,
+        changePercentage: quote.regularMarketChangePercent ?? 0,
+        // Indicator data remains mocked for now
+        indicators: {
+          weeklyRsi: Math.random() > 0.5,
+          monthlyRsi: Math.random() > 0.5,
+          weeklySupertrend: Math.random() > 0.5,
+          monthlySupertrend: Math.random() > 0.5,
+          ema50: Math.random() > 0.5,
+          weeklyBollinger: Math.random() > 0.5,
+          monthlyBollinger: Math.random() > 0.5,
+        },
+      };
     });
 
-    const response = generate.output();
-    if (!response) {
-      throw new Error('Failed to generate stock data');
-    }
-    return response;
+    return stockData;
   }
 );
 
