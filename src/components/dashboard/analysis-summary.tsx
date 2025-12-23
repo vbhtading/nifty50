@@ -1,4 +1,4 @@
-import { nifty50Data, type StockData } from "@/lib/data";
+import { type StockData } from "@/ai/flows/stock-data";
 import { indicatorHeaders } from "@/lib/indicators";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -8,11 +8,15 @@ type AnalysisResult = {
   total: number;
 };
 
-export function AnalysisSummary() {
-  const totalStocks = nifty50Data.length;
+type AnalysisSummaryProps = {
+  data: StockData[];
+};
+
+export function AnalysisSummary({ data }: AnalysisSummaryProps) {
+  const totalStocks = data.length;
 
   const analysis: AnalysisResult[] = indicatorHeaders.map((indicator) => {
-    const count = nifty50Data.filter(
+    const count = data.filter(
       (stock) => stock.indicators[indicator.key as keyof StockData["indicators"]]
     ).length;
     return {

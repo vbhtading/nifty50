@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { nifty50Data, type StockData } from "@/lib/data";
+import { type StockData } from "@/ai/flows/stock-data";
 import { StatusIndicator } from "./status-indicator";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,11 @@ import {
 } from "@/components/ui/tooltip";
 import { indicatorHeaders } from "@/lib/indicators";
 
-export function StockTable() {
+type StockTableProps = {
+  data: StockData[];
+};
+
+export function StockTable({ data }: StockTableProps) {
   return (
     <Card className="mt-8">
       <CardHeader>
@@ -60,7 +64,7 @@ export function StockTable() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {nifty50Data.map((stock) => (
+                {data.map((stock) => (
                   <TableRow key={stock.symbol} className="hover:bg-muted/50">
                     <TableCell className="font-medium sticky left-0 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
                       <div className="flex flex-col">

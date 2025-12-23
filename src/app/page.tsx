@@ -1,8 +1,31 @@
+'use client';
+
 import { Header } from "@/components/layout/header";
 import { StockTable } from "@/components/dashboard/stock-table";
 import { AnalysisSummary } from "@/components/dashboard/analysis-summary";
+import { useEffect, useState } from "react";
+import { StockData, getStockData } from "@/ai/flows/stock-data";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Home() {
+  const [data, setData] = useState<StockData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setLoading(true);
+        const stockData = await getStockData();
+        setData(stockData);
+      } catch (error) {
+        console.error("Error fetching stock data:", error);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
   return (
     <>
       <Header />
@@ -15,9 +38,38 @@ export default function Home() {
             A high-level overview of Nifty 50 stocks based on key technical indicators.
           </p>
         </div>
-        <AnalysisSummary />
-        <StockTable />
+        {loading ? (
+          <>
+            <CardSkeleton />
+            <TableSkeleton />
+          </>
+        ) : (
+          <>
+            <AnalysisSummary data={data} />
+            <StockTable data={data} />
+          </>
+        )}
       </main>
     </>
   );
+}
+
+
+function CardSkeleton() {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-4 mb-8">
+      {[...Array(7)].map((_, i) => (
+        <Skeleton key={i} className="h-24" />
+      ))}
+    </div>
+  )
+}
+
+function TableSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-12 w-1/4" />
+      <Skeleton className="h-96 w-full" />
+    </div>
+  )
 }
