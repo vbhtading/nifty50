@@ -3,7 +3,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import yahooFinance from 'yahoo-finance2';
-import { RSI, EMA, BollingerBands } from 'technicalindicators';
+import { RSI, EMA, BollingerBands, ATR } from 'technicalindicators';
 
 const nifty50Symbols = [
   'ADANIENT.NS', 'ADANIPORTS.NS', 'APOLLOHOSP.NS', 'ASIANPAINT.NS', 'AXISBANK.NS', 
@@ -29,6 +29,7 @@ const StockDataSchema = z.object({
     ema50: z.boolean(),
     weeklyBollinger: z.boolean(),
     monthlyBollinger: z.boolean(),
+    supertrend: z.boolean(),
   }),
 });
 
@@ -44,6 +45,74 @@ type HistoricalData = {
   close: number;
   volume: number;
 };
+
+type SupertrendInput = {
+    high: number[];
+    low: number[];
+    close: number[];
+    period: number;
+    multiplier: number;
+};
+
+function calculateSupertrend(input: SupertrendInput) {
+    const atrInput = {
+        high: input.high,
+        low: input.low,
+        close: input.close,
+        period: input.period,
+    };
+
+    const atr = ATR.calculate(atrInput);
+    // Add a dummy value to the beginning of the ATR array to match the length of the close array
+    for (let i = 0; i < input.period; i++) {
+        atr.unshift(0);
+    }
+    
+    let finalUpperBand: number[] = [];
+    let finalLowerBand: number[] = [];
+    let supertrend: boolean[] = [];
+
+    for (let i = 0; i < input.close.length; i++) {
+        const high = input.high[i];
+        const low = input.low[i];
+        const close = input.close[i];
+        const currentAtr = atr[i];
+        const prevClose = input.close[i-1] || 0;
+        
+        const upperBand = (high + low) / 2 + input.multiplier * currentAtr;
+        const lowerBand = (high + low) / 2 - input.multiplier * currentAtr;
+
+        if (i < input.period) {
+            finalUpperBand.push(upperBand);
+            finalLowerBand.push(lowerBand);
+            supertrend.push(true); // Default to bullish
+            continue;
+        }
+
+        const prevFinalUpperBand = finalUpperBand[i-1];
+        const prevFinalLowerBand = finalLowerBand[i-1];
+
+        const newFinalUpperBand = (upperBand < prevFinalUpperBand || prevClose > prevFinalUpperBand) ? upperBand : prevFinalUpperBand;
+        finalUpperBand.push(newFinalUpperBand);
+
+        const newFinalLowerBand = (lowerBand > prevFinalLowerBand || prevClose < prevFinalLowerBand) ? lowerBand : prevFinalLowerBand;
+        finalLowerBand.push(newFinalLowerBand);
+        
+        const prevSupertrend = supertrend[i-1];
+        let currentSupertrend = prevSupertrend;
+        const prevSupertrendValue = prevSupertrend ? prevFinalLowerBand : prevFinalUpperBand;
+
+        if (prevSupertrend && close <= prevSupertrendValue) {
+            currentSupertrend = false;
+        } else if (!prevSupertrend && close >= prevSupertrendValue) {
+            currentSupertrend = true;
+        }
+        supertrend.push(currentSupertrend);
+    }
+    
+    return supertrend;
+}
+
 
 function resample(data: HistoricalData[], period: 'weekly' | 'monthly'): HistoricalData[] {
   if (!data || data.length === 0) return [];
@@ -112,12 +181,23 @@ async function calculateIndicators(symbol: string, price: number) {
         const monthlyBBResult = BollingerBands.calculate({ period: 20, values: monthlyCloses, stdDev: 2 });
         const monthlyBollinger = monthlyBBResult.length > 0 ? monthlyBBResult[monthlyBBResult.length-1].upper < price : false;
 
+        const supertrendResult = calculateSupertrend({
+          high: dailyData.map(d => d.high),
+          low: dailyData.map(d => d.low),
+          close: dailyCloses,
+          period: 10,
+          multiplier: 3
+        });
+        const supertrend = supertrendResult[supertrendResult.length - 1];
+
+
         return {
             weeklyRsi,
             monthlyRsi,
             ema50,
             weeklyBollinger,
             monthlyBollinger,
+            supertrend,
         };
 
     } catch (error) {
@@ -128,6 +208,7 @@ async function calculateIndicators(symbol: string, price: number) {
             ema50: false,
             weeklyBollinger: false,
             monthlyBollinger: false,
+            supertrend: false,
         };
     }
 }
