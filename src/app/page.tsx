@@ -8,6 +8,7 @@ import { StockData, getStockData } from "@/ai/flows/stock-data";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StrongMomentumStocks } from "@/components/dashboard/strong-momentum-stocks";
 import { MonthlyMomentumStocks } from "@/components/dashboard/monthly-momentum-stocks";
+import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 
 export default function Home() {
   const [data, setData] = useState<StockData[]>([]);
@@ -41,10 +42,7 @@ export default function Home() {
           </p>
         </div>
         {loading ? (
-          <>
-            <CardSkeleton />
-            <TableSkeleton />
-          </>
+          <DashboardSkeleton />
         ) : (
           <div className="space-y-8">
             <AnalysisSummary data={data} />
@@ -56,24 +54,4 @@ export default function Home() {
       </main>
     </>
   );
-}
-
-
-function CardSkeleton() {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-8">
-      {[...Array(5)].map((_, i) => (
-        <Skeleton key={i} className="h-24" />
-      ))}
-    </div>
-  )
-}
-
-function TableSkeleton() {
-  return (
-    <div className="space-y-4">
-      <Skeleton className="h-12 w-1/4" />
-      <Skeleton className="h-96 w-full" />
-    </div>
-  )
 }

@@ -66,12 +66,8 @@ function calculateSupertrend(input: SupertrendInput) {
         period: input.period,
     };
 
-    const atr = ATR.calculate(atrInput);
-    // Add dummy values to the beginning of the ATR array to match the length of the close array
-    const atrOffset = input.close.length - atr.length;
-    for (let i = 0; i < atrOffset; i++) {
-        atr.unshift(0);
-    }
+    const atrResult = ATR.calculate(atrInput);
+    const atr = Array(input.close.length - atrResult.length).fill(0).concat(atrResult);
     
     let finalUpperBand: number[] = [];
     let finalLowerBand: number[] = [];
@@ -81,26 +77,26 @@ function calculateSupertrend(input: SupertrendInput) {
         const high = input.high[i];
         const low = input.low[i];
         const close = input.close[i];
-        const currentAtr = atr[i] || 0;
         const prevClose = input.close[i-1] || 0;
+        const currentAtr = atr[i] || 0;
         
         const upperBand = (high + low) / 2 + input.multiplier * currentAtr;
         const lowerBand = (high + low) / 2 - input.multiplier * currentAtr;
-
+        
         if (i < input.period) {
             finalUpperBand.push(upperBand);
             finalLowerBand.push(lowerBand);
-            supertrend.push(true); // Default to bullish
+            supertrend.push(true);
             continue;
         }
 
         const prevFinalUpperBand = finalUpperBand[i-1];
         const prevFinalLowerBand = finalLowerBand[i-1];
 
-        const newFinalUpperBand = (upperBand < prevFinalUpperBand || prevClose > prevFinalUpperBand) ? upperBand : prevFinalUpperBand;
+        let newFinalUpperBand = (upperBand < prevFinalUpperBand || prevClose > prevFinalUpperBand) ? upperBand : prevFinalUpperBand;
         finalUpperBand.push(newFinalUpperBand);
 
-        const newFinalLowerBand = (lowerBand > prevFinalLowerBand || prevClose < prevFinalLowerBand) ? lowerBand : prevFinalLowerBand;
+        let newFinalLowerBand = (lowerBand > prevFinalLowerBand || prevClose < prevFinalLowerBand) ? lowerBand : prevFinalLowerBand;
         finalLowerBand.push(newFinalLowerBand);
         
         const prevSupertrend = supertrend[i-1];
@@ -174,16 +170,16 @@ async function calculateIndicators(symbol: string, price: number) {
         const ema50Result = EMA.calculate({ period: 50, values: dailyCloses });
         const ema50 = ema50Result.length > 0 ? ema50Result[ema50Result.length - 1] < price : false;
 
-        const weeklyRsiResult = RSI.calculate({ period: 14, values: weeklyCloses });
+        const weeklyRsiResult = weeklyCloses.length > 14 ? RSI.calculate({ period: 14, values: weeklyCloses }) : [];
         const weeklyRsi = weeklyRsiResult.length > 0 ? weeklyRsiResult[weeklyRsiResult.length - 1] > 50 : false;
-
-        const monthlyRsiResult = RSI.calculate({ period: 14, values: monthlyCloses });
+        
+        const monthlyRsiResult = monthlyCloses.length > 14 ? RSI.calculate({ period: 14, values: monthlyCloses }) : [];
         const monthlyRsi = monthlyRsiResult.length > 0 ? monthlyRsiResult[monthlyRsiResult.length - 1] > 50 : false;
         
-        const weeklyBBResult = BollingerBands.calculate({ period: 20, values: weeklyCloses, stdDev: 2 });
+        const weeklyBBResult = weeklyCloses.length > 20 ? BollingerBands.calculate({ period: 20, values: weeklyCloses, stdDev: 2 }) : [];
         const weeklyBollinger = weeklyBBResult.length > 0 ? weeklyBBResult[weeklyBBResult.length - 1].upper < price : false;
 
-        const monthlyBBResult = BollingerBands.calculate({ period: 20, values: monthlyCloses, stdDev: 2 });
+        const monthlyBBResult = monthlyCloses.length > 20 ? BollingerBands.calculate({ period: 20, values: monthlyCloses, stdDev: 2 }) : [];
         const monthlyBollinger = monthlyBBResult.length > 0 ? monthlyBBResult[monthlyBBResult.length-1].upper < price : false;
 
         const dailySupertrendResult = calculateSupertrend({
@@ -195,22 +191,22 @@ async function calculateIndicators(symbol: string, price: number) {
         });
         const dailySupertrend = dailySupertrendResult.length > 0 ? dailySupertrendResult[dailySupertrendResult.length - 1] : false;
 
-        const weeklySupertrendResult = calculateSupertrend({
+        const weeklySupertrendResult = weeklyData.length > 10 ? calculateSupertrend({
           high: weeklyData.map(d => d.high),
           low: weeklyData.map(d => d.low),
           close: weeklyCloses,
           period: 10,
           multiplier: 3
-        });
+        }) : [];
         const weeklySupertrend = weeklySupertrendResult.length > 0 ? weeklySupertrendResult[weeklySupertrendResult.length - 1] : false;
 
-        const monthlySupertrendResult = calculateSupertrend({
+        const monthlySupertrendResult = monthlyData.length > 10 ? calculateSupertrend({
           high: monthlyData.map(d => d.high),
           low: monthlyData.map(d => d.low),
           close: monthlyCloses,
           period: 10,
           multiplier: 3
-        });
+        }) : [];
         const monthlySupertrend = monthlySupertrendResult.length > 0 ? monthlySupertrendResult[monthlySupertrendResult.length - 1] : false;
 
 
