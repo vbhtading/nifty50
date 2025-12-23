@@ -13,7 +13,9 @@ export function StrongMomentumStocks({ data }: StrongMomentumStocksProps) {
       (stock) =>
         stock.indicators.weeklyRsi &&
         stock.indicators.monthlyRsi &&
-        stock.indicators.ema50
+        stock.indicators.ema50 &&
+        stock.indicators.weeklySupertrend &&
+        stock.indicators.monthlySupertrend
     );
   }, [data]);
 
@@ -26,7 +28,7 @@ export function StrongMomentumStocks({ data }: StrongMomentumStocksProps) {
       <CardHeader>
         <CardTitle>Strong Momentum Stocks</CardTitle>
         <CardDescription>
-          Stocks with Weekly RSI &gt; 50, Monthly RSI &gt; 50, and Price &gt; 50 Day EMA.
+          Stocks with Weekly &amp; Monthly RSI &gt; 50, Price &gt; 50 Day EMA, and bullish Weekly &amp; Monthly Supertrend.
           Found {strongStocks.length} out of {data.length} stocks.
         </CardDescription>
       </CardHeader>
