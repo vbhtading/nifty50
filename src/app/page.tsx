@@ -1,5 +1,6 @@
 import { Header } from "@/components/layout/header";
 import { StockTable } from "@/components/dashboard/stock-table";
+import { AnalysisSummary } from "@/components/dashboard/analysis-summary";
 
 export default function Home() {
   return (
@@ -14,6 +15,7 @@ export default function Home() {
             A high-level overview of Nifty 50 stocks based on key technical indicators.
           </p>
         </div>
+        <AnalysisSummary />
         <StockTable />
       </main>
     </>
