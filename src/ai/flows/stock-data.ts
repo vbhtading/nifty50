@@ -29,7 +29,9 @@ const StockDataSchema = z.object({
     ema50: z.boolean(),
     weeklyBollinger: z.boolean(),
     monthlyBollinger: z.boolean(),
-    supertrend: z.boolean(),
+    dailySupertrend: z.boolean(),
+    weeklySupertrend: z.boolean(),
+    monthlySupertrend: z.boolean(),
   }),
 });
 
@@ -55,6 +57,8 @@ type SupertrendInput = {
 };
 
 function calculateSupertrend(input: SupertrendInput) {
+    if (input.close.length < input.period) return [];
+    
     const atrInput = {
         high: input.high,
         low: input.low,
@@ -63,8 +67,9 @@ function calculateSupertrend(input: SupertrendInput) {
     };
 
     const atr = ATR.calculate(atrInput);
-    // Add a dummy value to the beginning of the ATR array to match the length of the close array
-    for (let i = 0; i < input.period; i++) {
+    // Add dummy values to the beginning of the ATR array to match the length of the close array
+    const atrOffset = input.close.length - atr.length;
+    for (let i = 0; i < atrOffset; i++) {
         atr.unshift(0);
     }
     
@@ -76,7 +81,7 @@ function calculateSupertrend(input: SupertrendInput) {
         const high = input.high[i];
         const low = input.low[i];
         const close = input.close[i];
-        const currentAtr = atr[i];
+        const currentAtr = atr[i] || 0;
         const prevClose = input.close[i-1] || 0;
         
         const upperBand = (high + low) / 2 + input.multiplier * currentAtr;
@@ -181,14 +186,32 @@ async function calculateIndicators(symbol: string, price: number) {
         const monthlyBBResult = BollingerBands.calculate({ period: 20, values: monthlyCloses, stdDev: 2 });
         const monthlyBollinger = monthlyBBResult.length > 0 ? monthlyBBResult[monthlyBBResult.length-1].upper < price : false;
 
-        const supertrendResult = calculateSupertrend({
+        const dailySupertrendResult = calculateSupertrend({
           high: dailyData.map(d => d.high),
           low: dailyData.map(d => d.low),
           close: dailyCloses,
           period: 10,
           multiplier: 3
         });
-        const supertrend = supertrendResult[supertrendResult.length - 1];
+        const dailySupertrend = dailySupertrendResult.length > 0 ? dailySupertrendResult[dailySupertrendResult.length - 1] : false;
+
+        const weeklySupertrendResult = calculateSupertrend({
+          high: weeklyData.map(d => d.high),
+          low: weeklyData.map(d => d.low),
+          close: weeklyCloses,
+          period: 10,
+          multiplier: 3
+        });
+        const weeklySupertrend = weeklySupertrendResult.length > 0 ? weeklySupertrendResult[weeklySupertrendResult.length - 1] : false;
+
+        const monthlySupertrendResult = calculateSupertrend({
+          high: monthlyData.map(d => d.high),
+          low: monthlyData.map(d => d.low),
+          close: monthlyCloses,
+          period: 10,
+          multiplier: 3
+        });
+        const monthlySupertrend = monthlySupertrendResult.length > 0 ? monthlySupertrendResult[monthlySupertrendResult.length - 1] : false;
 
 
         return {
@@ -197,7 +220,9 @@ async function calculateIndicators(symbol: string, price: number) {
             ema50,
             weeklyBollinger,
             monthlyBollinger,
-            supertrend,
+            dailySupertrend,
+            weeklySupertrend,
+            monthlySupertrend,
         };
 
     } catch (error) {
@@ -208,7 +233,9 @@ async function calculateIndicators(symbol: string, price: number) {
             ema50: false,
             weeklyBollinger: false,
             monthlyBollinger: false,
-            supertrend: false,
+            dailySupertrend: false,
+            weeklySupertrend: false,
+            monthlySupertrend: false,
         };
     }
 }
