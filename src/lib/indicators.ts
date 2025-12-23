@@ -4,5 +4,5 @@ export const indicatorHeaders = [
   { key: "ema50", label: "50 EMA", tooltip: "Price > 50 Day EMA" },
   { key: "weeklyBollinger", label: "W BB", tooltip: "Price > Weekly Upper Bollinger Band" },
   { key: "monthlyBollinger", label: "M BB", tooltip: "Price > Monthly Upper Bollinger Band" },
-  { key: "supertrend", label: "Supertrend", tooltip: "Supertrend is bullish" },
+  { key: "supertrend", label: "Supertrend (D)", tooltip: "Daily Supertrend (10, 3) is bullish" },
 ];
