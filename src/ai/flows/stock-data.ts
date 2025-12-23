@@ -5,7 +5,7 @@ import { z } from 'zod';
 import yahooFinance from 'yahoo-finance2';
 import { RSI, EMA, BollingerBands } from 'technicalindicators';
 // @ts-ignore
-import Supertrend from 'technicalindicators/dist/trend/Supertrend';
+import Supertrend from 'technicalindicators/lib/trend/Supertrend';
 
 
 const nifty50Symbols = [
