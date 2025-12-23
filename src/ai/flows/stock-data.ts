@@ -4,9 +4,6 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import yahooFinance from 'yahoo-finance2';
 import { RSI, EMA, BollingerBands } from 'technicalindicators';
-// @ts-ignore
-import Supertrend from 'technicalindicators/lib/trend/Supertrend';
-
 
 const nifty50Symbols = [
   'ADANIENT.NS', 'ADANIPORTS.NS', 'APOLLOHOSP.NS', 'ASIANPAINT.NS', 'AXISBANK.NS', 
@@ -29,8 +26,6 @@ const StockDataSchema = z.object({
   indicators: z.object({
     weeklyRsi: z.boolean(),
     monthlyRsi: z.boolean(),
-    weeklySupertrend: z.boolean(),
-    monthlySupertrend: z.boolean(),
     ema50: z.boolean(),
     weeklyBollinger: z.boolean(),
     monthlyBollinger: z.boolean(),
@@ -111,26 +106,6 @@ async function calculateIndicators(symbol: string, price: number) {
         const monthlyRsiResult = RSI.calculate({ period: 14, values: monthlyCloses });
         const monthlyRsi = monthlyRsiResult.length > 0 ? monthlyRsiResult[monthlyRsiResult.length - 1] > 50 : false;
         
-        const weeklySupertrendInput = {
-            high: weeklyData.map(d => d.high),
-            low: weeklyData.map(d => d.low),
-            close: weeklyData.map(d => d.close),
-            period: 10,
-            multiplier: 3
-        };
-        const weeklySupertrendResult = Supertrend.calculate(weeklySupertrendInput);
-        const weeklySupertrend = weeklySupertrendResult.length > 0 ? weeklySupertrendResult[weeklySupertrendResult.length - 1].value < price : false;
-
-        const monthlySupertrendInput = {
-            high: monthlyData.map(d => d.high),
-            low: monthlyData.map(d => d.low),
-            close: monthlyData.map(d => d.close),
-            period: 10,
-            multiplier: 3
-        };
-        const monthlySupertrendResult = Supertrend.calculate(monthlySupertrendInput);
-        const monthlySupertrend = monthlySupertrendResult.length > 0 ? monthlySupertrendResult[monthlySupertrendResult.length - 1].value < price : false;
-
         const weeklyBBResult = BollingerBands.calculate({ period: 20, values: weeklyCloses, stdDev: 2 });
         const weeklyBollinger = weeklyBBResult.length > 0 ? weeklyBBResult[weeklyBBResult.length - 1].upper < price : false;
 
@@ -140,8 +115,6 @@ async function calculateIndicators(symbol: string, price: number) {
         return {
             weeklyRsi,
             monthlyRsi,
-            weeklySupertrend,
-            monthlySupertrend,
             ema50,
             weeklyBollinger,
             monthlyBollinger,
@@ -152,8 +125,6 @@ async function calculateIndicators(symbol: string, price: number) {
         return {
             weeklyRsi: false,
             monthlyRsi: false,
-            weeklySupertrend: false,
-            monthlySupertrend: false,
             ema50: false,
             weeklyBollinger: false,
             monthlyBollinger: false,
