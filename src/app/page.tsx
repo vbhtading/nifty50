@@ -6,6 +6,7 @@ import { AnalysisSummary } from "@/components/dashboard/analysis-summary";
 import { useEffect, useState } from "react";
 import { StockData, getStockData } from "@/ai/flows/stock-data";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StrongMomentumStocks } from "@/components/dashboard/strong-momentum-stocks";
 
 export default function Home() {
   const [data, setData] = useState<StockData[]>([]);
@@ -44,10 +45,11 @@ export default function Home() {
             <TableSkeleton />
           </>
         ) : (
-          <>
+          <div className="space-y-8">
             <AnalysisSummary data={data} />
+            <StrongMomentumStocks data={data} />
             <StockTable data={data} />
-          </>
+          </div>
         )}
       </main>
     </>
