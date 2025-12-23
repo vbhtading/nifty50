@@ -3,6 +3,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import yahooFinance from 'yahoo-finance2';
+import { RSI, Supertrend, EMA, BollingerBands } from 'technicalindicators';
 
 const nifty50Symbols = [
   'ADANIENT.NS', 'ADANIPORTS.NS', 'APOLLOHOSP.NS', 'ASIANPAINT.NS', 'AXISBANK.NS', 
@@ -37,6 +38,127 @@ export type StockData = z.infer<typeof StockDataSchema>;
 
 const StockDataResponseSchema = z.array(StockDataSchema);
 
+type HistoricalData = {
+  date: Date;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+};
+
+function resample(data: HistoricalData[], period: 'weekly' | 'monthly'): HistoricalData[] {
+  if (!data || data.length === 0) return [];
+  
+  const resampled: { [key: string]: HistoricalData } = {};
+  
+  data.forEach(d => {
+    const date = new Date(d.date);
+    let key: string;
+    if (period === 'weekly') {
+      const day = date.getUTCDay();
+      const firstDayOfWeek = new Date(date);
+      firstDayOfWeek.setUTCDate(date.getUTCDate() - day);
+      key = firstDayOfWeek.toISOString().split('T')[0];
+    } else { // monthly
+      key = `${date.getUTCFullYear()}-${(date.getUTCMonth() + 1).toString().padStart(2, '0')}`;
+    }
+
+    if (!resampled[key]) {
+      resampled[key] = { date: d.date, open: d.open, high: d.high, low: d.low, close: d.close, volume: d.volume };
+    } else {
+      resampled[key].high = Math.max(resampled[key].high, d.high);
+      resampled[key].low = Math.min(resampled[key].low, d.low);
+      resampled[key].close = d.close;
+      resampled[key].volume += d.volume;
+      resampled[key].date = d.date;
+    }
+  });
+
+  return Object.values(resampled).sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+async function calculateIndicators(symbol: string, price: number) {
+    try {
+        const twoYearsAgo = new Date();
+        twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2);
+
+        const dailyData = (await yahooFinance.historical(symbol, {
+            period1: twoYearsAgo,
+            interval: '1d'
+        })) as HistoricalData[];
+        
+        if (dailyData.length < 50) {
+            throw new Error("Not enough daily data");
+        }
+
+        const weeklyData = resample(dailyData, 'weekly');
+        const monthlyData = resample(dailyData, 'monthly');
+
+        const dailyCloses = dailyData.map(d => d.close);
+        const weeklyCloses = weeklyData.map(d => d.close);
+        const monthlyCloses = monthlyData.map(d => d.close);
+
+        const ema50Result = EMA.calculate({ period: 50, values: dailyCloses });
+        const ema50 = ema50Result.length > 0 ? ema50Result[ema50Result.length - 1] < price : false;
+
+        const weeklyRsiResult = RSI.calculate({ period: 14, values: weeklyCloses });
+        const weeklyRsi = weeklyRsiResult.length > 0 ? weeklyRsiResult[weeklyRsiResult.length - 1] > 50 : false;
+
+        const monthlyRsiResult = RSI.calculate({ period: 14, values: monthlyCloses });
+        const monthlyRsi = monthlyRsiResult.length > 0 ? monthlyRsiResult[monthlyRsiResult.length - 1] > 50 : false;
+        
+        const weeklySupertrendInput = {
+            high: weeklyData.map(d => d.high),
+            low: weeklyData.map(d => d.low),
+            close: weeklyData.map(d => d.close),
+            period: 10,
+            multiplier: 3
+        };
+        const weeklySupertrendResult = Supertrend.calculate(weeklySupertrendInput);
+        const weeklySupertrend = weeklySupertrendResult.length > 0 ? weeklySupertrendResult[weeklySupertrendResult.length - 1] < price : false;
+
+        const monthlySupertrendInput = {
+            high: monthlyData.map(d => d.high),
+            low: monthlyData.map(d => d.low),
+            close: monthlyData.map(d => d.close),
+            period: 10,
+            multiplier: 3
+        };
+        const monthlySupertrendResult = Supertrend.calculate(monthlySupertrendInput);
+        const monthlySupertrend = monthlySupertrendResult.length > 0 ? monthlySupertrendResult[monthlySupertrendResult.length - 1] < price : false;
+
+        const weeklyBBResult = BollingerBands.calculate({ period: 20, values: weeklyCloses, stdDev: 2 });
+        const weeklyBollinger = weeklyBBResult.length > 0 ? weeklyBBResult[weeklyBBResult.length - 1].upper < price : false;
+
+        const monthlyBBResult = BollingerBands.calculate({ period: 20, values: monthlyCloses, stdDev: 2 });
+        const monthlyBollinger = monthlyBBResult.length > 0 ? monthlyBBResult[monthlyBBResult.length-1].upper < price : false;
+
+        return {
+            weeklyRsi,
+            monthlyRsi,
+            weeklySupertrend,
+            monthlySupertrend,
+            ema50,
+            weeklyBollinger,
+            monthlyBollinger,
+        };
+
+    } catch (error) {
+        console.warn(`Could not calculate indicators for ${symbol}:`, error);
+        return {
+            weeklyRsi: false,
+            monthlyRsi: false,
+            weeklySupertrend: false,
+            monthlySupertrend: false,
+            ema50: false,
+            weeklyBollinger: false,
+            monthlyBollinger: false,
+        };
+    }
+}
+
+
 const stockDataFlow = ai.defineFlow(
   {
     name: 'stockDataFlow',
@@ -46,27 +168,20 @@ const stockDataFlow = ai.defineFlow(
   async () => {
     const quotes = await yahooFinance.quote(nifty50Symbols);
     
-    const stockData = quotes.map((quote) => {
-      return {
-        symbol: quote.symbol.replace('.NS', ''),
-        name: quote.longName || quote.shortName || quote.symbol,
-        price: quote.regularMarketPrice ?? 0,
-        change: quote.regularMarketChange ?? 0,
-        changePercentage: quote.regularMarketChangePercent ?? 0,
-        // Indicator data remains mocked for now
-        indicators: {
-          weeklyRsi: Math.random() > 0.5,
-          monthlyRsi: Math.random() > 0.5,
-          weeklySupertrend: Math.random() > 0.5,
-          monthlySupertrend: Math.random() > 0.5,
-          ema50: Math.random() > 0.5,
-          weeklyBollinger: Math.random() > 0.5,
-          monthlyBollinger: Math.random() > 0.5,
-        },
-      };
+    const stockDataPromises = quotes.map(async (quote) => {
+        const price = quote.regularMarketPrice ?? 0;
+        const indicators = await calculateIndicators(quote.symbol, price);
+        return {
+            symbol: quote.symbol.replace('.NS', ''),
+            name: quote.longName || quote.shortName || quote.symbol,
+            price: price,
+            change: quote.regularMarketChange ?? 0,
+            changePercentage: quote.regularMarketChangePercent ?? 0,
+            indicators,
+        };
     });
 
-    return stockData;
+    return await Promise.all(stockDataPromises);
   }
 );
 
